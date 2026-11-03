@@ -2532,6 +2532,164 @@ namespace Aik2
         }
 
 
+        private void CreatePage7New(List<CraftList> crafts, string sTempl, string sPage, int xx, string indField)
+        {
+            _lInfo.Text = $"Crafts ... {indField}";
+            Application.DoEvents();
+            if (is_stop) { return; }
+            ;
+
+
+            string s;
+            int craftInd = 0; //!!!??? -1;
+
+            //templ = File.ReadAllText(sPath + "Site\\" + sTempl);
+            templ = File.ReadAllText("D:\\Live\\Avia\\AviaDejaVu\\Site2\\Crafts.htm");
+
+            while (templ.IndexOf("  ") >= 0) templ = templ.Replace("  ", " ");
+
+            var sBeg = templ;
+            var sEnd = "";
+            var i = templ.IndexOf("%begin%");
+            if (i >= 0)
+            {
+                sBeg = templ.Substring(0, i);
+                sEnd = templ.Substring(i + 7);
+                i = sEnd.IndexOf("%end%");
+                sEnd = sEnd.Substring(i + 5);
+            }
+
+            var d = 0;
+            if (xx == 10) d = 9;
+
+            var sb = new StringBuilder(sBeg);
+            var sl = new List<string>();
+            while (craftInd < crafts.Count)
+            {
+                var craft = crafts[craftInd];
+
+                var bigpic = "";
+                var iEl = lBicPics.BinaryIndexOfPairById(craft.c.CraftId);
+                if (iEl >= 0)
+                {
+                    var el = lBicPics[iEl];
+                    bigpic = el.Name;
+                    if (bigpic == "")
+                    {
+                        bigpic = "no_photo.jpg";
+                    }
+                }
+                else MessageBox.Show($"BigPic {craft.c.CraftId}");
+
+                var sSame = craft.c.Same.HasValue
+                    ? $"{craft.cc?.Country} - {craft.cc?.Construct} - {craft.cc?.Name} - {craft.cc?.IYear}"
+                    : "";
+                var sCraftLink = (craft.c.Same.HasValue ? (craft.cc?.CraftId ?? -1) : craft.c.CraftId).ToString();
+
+                var stype =
+                    $"{(craft.c.Vert ?? false ? ":Вертолет" : "")}" +
+                    $"{(craft.c.Uav ?? false ? ":Беспилотный" : "")}" +
+                    $"{(craft.c.Glider ?? false ? ":Планер" : "")}" +
+                    $"{(craft.c.Single ?? false ? ":Единственный" : "")}" +
+                    $"{(craft.c.LL ?? false ? ":Летающая&nbsp;лодка" : "")}" +
+                    $"{(craft.c.Proj ?? false ? ":Проект" : "")}";
+                var sShortType = $"{(craft.c.Vert ?? false ? "В" : "")}{(craft.c.Uav ?? false ? "Б" : "")}{(craft.c.Glider ?? false ? "П" : "")}{(craft.c.Single ?? false ? "1" : "")}{(craft.c.LL ?? false ? "Л" : "")}{(craft.c.Proj ?? false ? "Х" : "")}";
+                if (stype != "")
+                {
+                    stype = stype.Substring(1);
+                }
+                // %Country% %Construct% %Name% %Year% 
+                // %Vert%UAV%Glider%LL%Single%Proj% 
+                // %Wings% %Engines% %Type% %Photos% 
+                // %MainPicPath% %CraftLink%
+                sl.Add(
+                    $"{craft.c.Country}~{craft.c.Construct}~{craft.c.Name}~{craft.c.IYear}~" +
+                    $"{stype}~" +
+                    $"{craft.c.Wings}~{craft.c.Engines}~{craft.c.Type}~{craft.cCnt}~" +
+                    $"{bigpic}~{sCraftLink}~{sShortType}");
+
+                craftInd++;
+
+                Application.DoEvents();
+                if (is_stop) { return; }
+                ;
+            }
+
+            templ = sb.ToString() + sEnd;
+
+            sBeg = templ;
+
+            s = "";
+            for (i = 1; i <= 5; i++)
+            {
+                var cls = i == 7 || i == 8 ? " table-header-link" : "";
+                ss = (i == (xx - d) ?
+                    $"b class=\"selected{cls}\"" :
+                    $"a href=\"Crafts{i}.htm\"");
+                var sss = (i == (xx - d) ? "/b" : "/a");
+                sBeg = new StringBuilder(sBeg)
+                    .Replace($"%Sort{i}%", ss)
+                    .Replace($"%SortX{i}%", sss)
+                    .ToString();
+            }
+
+            templ = sBeg;
+
+            sPage = "Indexes\\" + sPage;
+            s = sPath + "Site2\\" + sPage;
+            ss = sPath + "Upload2\\Site2\\" + sPage;
+            Directory.CreateDirectory(Path.GetDirectoryName(s));
+            Directory.CreateDirectory(Path.GetDirectoryName(ss));
+            var is_upl = false;
+            if (File.Exists(s))
+            {
+                upl = File.ReadAllText(s);
+                if (templ != upl)
+                {
+                    File.WriteAllText(ss, templ, Encoding.UTF8);
+                    is_upl = true;
+                }
+            }
+            else
+            {
+                File.WriteAllText(ss, templ, Encoding.UTF8);
+                is_upl = true;
+            }
+            if (is_upl)
+            {
+                File.WriteAllText(s, templ, Encoding.UTF8);
+            }
+
+
+            s = s.Replace(".htm", ".dat");
+            ss = ss.Replace(".htm", ".dat");
+            is_upl = false;
+            templ = string.Join("\n", sl.ToArray());
+            if (File.Exists(s))
+            {
+                upl = File.ReadAllText(s);
+                if (templ != upl)
+                {
+                    File.WriteAllText(ss, templ, Encoding.UTF8);
+                    is_upl = true;
+                }
+            }
+            else
+            {
+                File.WriteAllText(ss, templ, Encoding.UTF8);
+                is_upl = true;
+            }
+            if (is_upl)
+            {
+                File.WriteAllText(s, templ, Encoding.UTF8);
+            }
+
+
+            Application.DoEvents();
+
+        }
+
+
         private void LoadDir(string sPath, string ssPath) {
 
             _lInfo.Text = sPath;
@@ -4565,6 +4723,7 @@ namespace Aik2
 
             var picNum = 1;
             var wasGrp = false;
+            var filterChip = "";
             var firstGrpName = "";
             var prevnnn = 0;
             if (pics.Any())
@@ -4667,6 +4826,39 @@ namespace Aik2
                         (x.pic1 == pic.p.PicId && x.nnn1 > x.nnn2) ||
                         (x.pic2 == pic.p.PicId && x.nnn1 < x.nnn2));
 
+                    var serials = _ctx.Serials.Where(x => x.PicId == pic.p.PicId).OrderBy(x => x.IsSecondary ? 1 : 0).ThenBy(x => x.Serial).Select(x => new { x.Serial, x.IsSecondary }).ToList();
+                    var serial = "";
+                    var serialData = "";
+                    if (serials.Any())
+                    {
+                        serial = $"<h7>Регистрационный номер: ";
+                        for (var xi = 0; xi < serials.Count; xi++)
+                        {
+                            if (xi > 0)
+                            {
+                                serial += ", ";
+                            }
+
+                            var srl = serials[xi].Serial;
+                            var xcnt = _ctx.vwSerials
+                                .Where(x => x.Serial == srl && x.CraftId == pic.p.CraftId).Select(x => x.cnt)
+                                .FirstOrDefault();
+                            var some = "";
+                            if (xcnt > 1)
+                            {
+                                some = " some";
+                                serialData += $"{srl} ";
+                                srl += $" &nbsp; [{xcnt}]";
+
+                                filterChip = "<div id='filter-chip' class='chip serial' style='display:none'><span id='filter-text'></span><img src=\"../assets/close.svg\" alt=\"close\"></div>";
+                            }
+
+                            serial += $"<span class='serial{some}{(serials[xi].IsSecondary ? " secondary" : "")}'>{srl}</span>";
+                        }
+                        serial += "</h7>";
+                        if (serialData != "") serialData = $" data='{serialData.Trim()}'";
+                    }
+
                     var ssesc = $"{sArtLinkPic}<p>{ss}<p>"
                         .Replace("&", "&amp;")
                         .Replace("\"", "&quot;")
@@ -4681,6 +4873,8 @@ namespace Aik2
                         .Replace("%PicTextEscaped%", ssesc)
                         .Replace("%AnotherCrafts%", sOther)
                         .Replace("%marked%", marked ? " marked" : "")
+                        .Replace("%Serial%", serial)
+                        .Replace("%SerialData%", serialData)
                         .ToString();
                     sb.Append(sx);
 
@@ -4695,6 +4889,8 @@ namespace Aik2
                 sb.Append("<tr><td>Нет фотографий</td></tr>");
                 bigpic = "";
             };
+
+            sb.Replace("%FilterChip%", filterChip);
 
             lBicPics.InsertPairSortedById(new Pair<int> { Name = bigpic, Id = craft1.CraftId });
 
@@ -4830,6 +5026,7 @@ namespace Aik2
             Directory.CreateDirectory(sPath + "Upload2\\Site2");
             Directory.CreateDirectory(sPath + "Upload2\\Site2\\Arts");
             Directory.CreateDirectory(sPath + "Upload2\\Site2\\Crafts");
+            Directory.CreateDirectory(sPath + "Upload2\\Site2\\Serials");
 
             lAlso = new List<Pair<int>>();
             lAlsoYears = new List<string>();
@@ -4843,6 +5040,76 @@ namespace Aik2
                 LoadDir7(sPathi + "\\" + srx, ssPath + "\\" + srx);
                 if (is_stop) { return; }
             }
+
+
+            lInfo.Text = "Serials...";
+            Application.DoEvents();
+            if (is_stop) { return; }
+            ;
+
+
+            var serLetters = _ctx.Database
+                .SqlQuery<string>("select serial from dbo.GetSerialStatistics(1000, '7')").ToList();
+            templ = string.Join(";", serLetters);
+            s = sPath + $"Site2\\Serials\\Index.dat";
+            ss = sPath + $"Upload2\\Site2\\Serials\\Index.dat";
+            var is_upl = false;
+            if (File.Exists(s))
+            {
+                upl = File.ReadAllText(s);
+                if (templ != upl)
+                {
+                    File.WriteAllText(ss, templ, Encoding.UTF8);
+                    is_upl = true;
+                }
+            }
+            else
+            {
+                File.WriteAllText(ss, templ, Encoding.UTF8);
+                is_upl = true;
+            }
+            if (is_upl)
+            {
+                File.WriteAllText(s, templ, Encoding.UTF8);
+            }
+            foreach (var serLetter in serLetters)
+            {
+                var listLetters = serLetter.Split(',');
+                var contentBld = new StringBuilder();
+                foreach (var letter in listLetters)
+                {
+                    var sers = _ctx.vwSerials.Where(x => x.Serial.StartsWith(letter) && x.Source == "7").OrderBy(x => x.Serial).Select(x => new { x.Serial, x.CraftId }).ToList();
+                    foreach (var ser in sers)
+                    {
+                        contentBld.Append($"{ser.Serial},{ser.CraftId};");
+                    }
+                }
+
+                templ = contentBld.ToString();
+                var fileName = $"Serials{listLetters[0]}.dat";
+                s = sPath + $"Site2\\Serials\\{fileName}";
+                ss = sPath + $"Upload2\\Site2\\Serials\\{fileName}";
+                is_upl = false;
+                if (File.Exists(s))
+                {
+                    upl = File.ReadAllText(s);
+                    if (templ != upl)
+                    {
+                        File.WriteAllText(ss, templ, Encoding.UTF8);
+                        is_upl = true;
+                    }
+                }
+                else
+                {
+                    File.WriteAllText(ss, templ, Encoding.UTF8);
+                    is_upl = true;
+                }
+                if (is_upl)
+                {
+                    File.WriteAllText(s, templ, Encoding.UTF8);
+                }
+            }
+
 
             lBicPics = new List<Pair<int>>();
 
@@ -4997,34 +5264,19 @@ namespace Aik2
                 }).ToList();
 
             var crftList = IBQuery1Crft.OrderBy(x => x.c.Country).ThenBy(x => x.c.Construct).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Name).ToList();
-            CreatePage7(crftList, "Crafts.htm", "Crafts1.htm", true, 0, 1, "Country", 2);
-            for (i = 1; i <= chunks[1].Count; i++)
-                CreatePage7(crftList, "Crafts.htm", "Crafts1.htm", true, i, 1, "Country", 2);
+            CreatePage7New(crftList, "Crafts.htm", "Crafts1.htm", 1, "Country");
 
             crftList = IBQuery1Crft.OrderBy(x => x.c.Construct).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Name).ToList();
-            CreatePage7(crftList, "Crafts.htm", "Crafts2.htm", true, 0, 2, "Construct", 2);
-            for (i = 1; i <= chunks[2].Count; i++)
-                CreatePage7(crftList, "Crafts.htm", "Crafts2.htm", true, i, 2, "Construct", 2);
+            CreatePage7New(crftList, "Crafts.htm", "Crafts2.htm", 2, "Construct");
 
             crftList = IBQuery1Crft.OrderBy(x => x.c.Name).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Construct).ToList();
-            CreatePage7(crftList, "Crafts.htm", "Crafts3.htm", true, 0, 3, "Name", 2);
-            for (i = 1; i <= chunks[3].Count; i++)
-                CreatePage7(crftList, "Crafts.htm", "Crafts3.htm", true, i, 3, "Name", 2);
+            CreatePage7New(crftList, "Crafts.htm", "Crafts3.htm", 3, "Name");
 
             crftList = IBQuery1Crft.OrderBy(x => x.c.IYear).ThenBy(x => x.c.Construct).ThenBy(x => x.c.Name).ToList();
-            CreatePage7(crftList, "Crafts.htm", "Crafts4.htm", true, 0, 4, "IYear", 1);
-            for (i = 1; i <= chunks[4].Count; i++)
-                CreatePage7(crftList, "Crafts.htm", "Crafts4.htm", true, i, 4, "IYear", 1);
+            CreatePage7New(crftList, "Crafts.htm", "Crafts4.htm", 4, "IYear");
 
             crftList = IBQuery1Crft.OrderByDescending(x => x.cCnt).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Construct).ThenBy(x => x.c.Name).ToList();
-            CreatePage7(crftList, "Crafts.htm", "Crafts5.htm", true, 0, 5, "Photos", 0);
-            for (i = 1; i <= 11; i++)
-                CreatePage7(crftList, "Crafts.htm", "Crafts5.htm", true, i, 5, "Photos", 0);
-
-            crftList = IBQuery1Crft.OrderByDescending(x => x.c.CText?.Length).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Construct).ThenBy(x => x.c.Name).ToList();
-            CreatePage7(crftList, "Crafts.htm", "Crafts6.htm", true, 0, 6, "TextLen", 0);
-            for (i = 1; i <= 11; i++)
-                CreatePage7(crftList, "Crafts.htm", "Crafts6.htm", true, i, 6, "TextLen", 0);
+            CreatePage7New(crftList, "Crafts.htm", "Crafts5.htm", 5, "Photos");
 
 
 
