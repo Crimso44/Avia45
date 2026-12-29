@@ -22,6 +22,7 @@ namespace Aik2
         private Position _linkPosition = Position.Empty;
         private GridPicController _gridPicController = null;
         private GridLinkController _gridLinkController = null;
+        private SourceGrid.Cells.Editors.ComboBox _editAuthor;
         private PicDto _selectedPic = null;
         private LinkDto _selectedLink = null;
         private string _oldPicText;
@@ -58,7 +59,16 @@ namespace Aik2
 
             var editBool = SourceGrid.Cells.Editors.Factory.Create(typeof(bool));
 
-            gridPic.ColumnsCount = 18;
+            _editAuthor = new SourceGrid.Cells.Editors.ComboBox(typeof(string));
+            _editAuthor.Control.AutoCompleteSource = AutoCompleteSource.ListItems;
+            _editAuthor.Control.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
+            _editAuthor.Control.Items.AddRange(_ctx.Pics.Select(x => x.Author).Distinct().OrderBy(x => x).Where(x => !string.IsNullOrEmpty(x) && x != ".").ToArray());
+            _editAuthor.Control.Validating += delegate (object sender, CancelEventArgs cancelEvent) {
+                var text = ((ComboBox)sender).Text;
+                if (!string.IsNullOrEmpty(text) && text.Length > 100) cancelEvent.Cancel = true;
+            };
+
+            gridPic.ColumnsCount = 19;
 
             gridPic.RowsCount = 1;
             gridPic.FixedRows = 1;
@@ -92,16 +102,18 @@ namespace Aik2
             _editorsPic.Add(null);
             gridPic[0, 12] = new SourceGrid.Cells.ColumnHeader("Serial2");
             _editorsPic.Add(null);
-            gridPic[0, 13] = new SourceGrid.Cells.ColumnHeader("SText");
+            gridPic[0, 13] = new SourceGrid.Cells.ColumnHeader("Author");
+            _editorsPic.Add(_editAuthor);
+            gridPic[0, 14] = new SourceGrid.Cells.ColumnHeader("SText");
             _editorsPic.Add(null);
-            gridPic[0, 14] = new SourceGrid.Cells.ColumnHeader("Copyright");
+            gridPic[0, 15] = new SourceGrid.Cells.ColumnHeader("Copyright");
             _editorsPic.Add(editBool);
-            gridPic[0, 15] = new SourceGrid.Cells.ColumnHeader("MultiCraft");
+            gridPic[0, 16] = new SourceGrid.Cells.ColumnHeader("MultiCraft");
             _editorsPic.Add(editBool);
-            gridPic[0, 16] = new SourceGrid.Cells.ColumnHeader("ArtId");
-            gridPic.Columns[16].Visible = false;
-            gridPic[0, 17] = new SourceGrid.Cells.ColumnHeader("CraftId");
+            gridPic[0, 17] = new SourceGrid.Cells.ColumnHeader("ArtId");
             gridPic.Columns[17].Visible = false;
+            gridPic[0, 18] = new SourceGrid.Cells.ColumnHeader("CraftId");
+            gridPic.Columns[18].Visible = false;
 
             for (var i = 1; i < gridPic.ColumnsCount; i++)
             {
@@ -425,14 +437,16 @@ namespace Aik2
             gridPic[r, 12] = new SourceGrid.Cells.Cell(Pic.Serial2, _editorsPic[12]);
             gridPic[r, 12].AddController(_gridPicController);
             gridPic[r, 12].View = Pic.needCheck == 2 ? _redCraftCellView : Pic.needCheck == 1 ? _greenCraftCellView : _normCraftCellView;
-            gridPic[r, 13] = new SourceGrid.Cells.Cell(Pic.SText, _editorsPic[13]);
+            gridPic[r, 13] = new SourceGrid.Cells.Cell(Pic.Author, _editorsPic[13]);
             gridPic[r, 13].AddController(_gridPicController);
-            gridPic[r, 14] = new SourceGrid.Cells.CheckBox("", Pic.Copyright ?? false);
+            gridPic[r, 14] = new SourceGrid.Cells.Cell(Pic.SText, _editorsPic[14]);
             gridPic[r, 14].AddController(_gridPicController);
-            gridPic[r, 15] = new SourceGrid.Cells.CheckBox("", Pic.Multiplane ?? false);
+            gridPic[r, 15] = new SourceGrid.Cells.CheckBox("", Pic.Copyright ?? false);
             gridPic[r, 15].AddController(_gridPicController);
-            gridPic[r, 16] = new SourceGrid.Cells.Cell(Pic.ArtId);
-            gridPic[r, 17] = new SourceGrid.Cells.Cell(Pic.CraftId);
+            gridPic[r, 16] = new SourceGrid.Cells.CheckBox("", Pic.Multiplane ?? false);
+            gridPic[r, 16].AddController(_gridPicController);
+            gridPic[r, 17] = new SourceGrid.Cells.Cell(Pic.ArtId);
+            gridPic[r, 18] = new SourceGrid.Cells.Cell(Pic.CraftId);
 
             if (isShowImage)
             {
@@ -469,10 +483,11 @@ namespace Aik2
                 NType = (int?)gridPic[r, 5].Value,
                 Path = (string)gridPic[r, 6].Value,
                 Grp = (string)gridPic[r, 10].Value,
-                Copyright = (bool?)gridPic[r, 14].Value,
-                Multiplane = (bool?)gridPic[r, 15].Value,
-                ArtId = (int)gridPic[r, 16].Value,
-                CraftId = (int)gridPic[r, 17].Value
+                Author = (string)gridPic[r, 13].Value,
+                Copyright = (bool?)gridPic[r, 15].Value,
+                Multiplane = (bool?)gridPic[r, 16].Value,
+                ArtId = (int)gridPic[r, 17].Value,
+                CraftId = (int)gridPic[r, 18].Value
             };
             return pic;
         }

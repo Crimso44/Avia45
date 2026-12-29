@@ -31,5 +31,6 @@ namespace Aik2
         public string Serial2 { get; set; }
         public int needCheck { get; set; }
         public Nullable<bool> Multiplane { get; set; }
+        public string Author { get; set; }
     }
 }

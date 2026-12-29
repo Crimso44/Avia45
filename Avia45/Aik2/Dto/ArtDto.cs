@@ -15,6 +15,8 @@
         public string Source { get; set; }
         public int? cnt { get; set; }
         public string pic { get; set; }
+        public string pictype { get; set; }
+        public string picAuthor { get; set; }
         public bool SortByName { get; set; }
 
         public string FullName { get

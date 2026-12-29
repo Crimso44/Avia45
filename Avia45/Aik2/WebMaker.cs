@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using static Aik2.Const.Columns;
 using static Aik2.Util;
 
 namespace Aik2
@@ -58,6 +59,7 @@ namespace Aik2
 
 
         List<PicArt> picDbls;
+        ILookup<string, PicArt> byPath;
 
         private class LinkData
         {
@@ -777,9 +779,9 @@ namespace Aik2
                         ((iType == 1) && (ss == "s")) ||
                         ((iType == 2) && (ss == "fc")) ||
                         ((iType == 3) && (ss == "f")) ||
-                        ((iType == 4) && (ss == "c")) ||
+                        ((iType == 4) && (ss == "c") || (ss == "cc") || (ss == "cx")) ||
                         ((iType == 5) && ((ss == "fd") || (ss == "fr"))) ||
-                        ((iType == 6) && (ss != "s") && (ss != "fc") && (ss != "f") && (ss != "c") && (ss != "fd") && (ss != "fr"))) {
+                        ((iType == 6) && (ss != "s") && (ss != "fc") && (ss != "f") && (ss != "c") && (ss != "cc") && (ss != "cx") && (ss != "fd") && (ss != "fr"))) {
 
                         sx = pic.p.Grp;
                         if (!string.IsNullOrEmpty(sx)) {
@@ -800,7 +802,7 @@ namespace Aik2
                             .ToString();
 
                         var sArtLink = "";
-                        var otherPics = picDbls.Where(x => x.p.Path == pic.p.Path && x.p.PicId != pic.p.PicId).ToList();
+                        var otherPics = byPath[pic.p.Path].Where(x => x.p.PicId != pic.p.PicId).ToList();
                         if (otherPics.Any())
                         { 
                             foreach (var otherPic in otherPics)
@@ -831,7 +833,7 @@ namespace Aik2
                 sb.Append("<tr><td>" + GetSpanRuEn("Нет фотографий", "No photos") + "</td></tr>");
             }
 
-            lBicPics.InsertPairSortedById(new Pair<int> { Name = bigpic, Id = craft1.CraftId });
+            lBicPics.InsertPairSortedById(new Pair<int> { Name = bigpic, Id = craft1.CraftId});
             lMagPics.InsertPairSortedById(new Pair<int> { Name = magpic, Id = craft1.CraftId });
 
             templ = (sb.ToString() + sEnd).Replace("%BigPicPath%", bigpic);
@@ -976,7 +978,7 @@ namespace Aik2
 
         private void LoadPicNew(bool simple, CraftDto craft1)
         {
-            var bigpic = ""; var magpic = ""; var bigpictype = "";
+            var bigpic = ""; var magpic = ""; var bigpictype = ""; var bigpiccp = false;
             templ = File.ReadAllText(sPath + "NewDesign\\Templates\\airplane.html");
             while (templ.IndexOf("  ") >= 0) templ = templ.Replace("  ", " ");
             templ = new StringBuilder(templ)
@@ -1232,15 +1234,23 @@ namespace Aik2
                 var firstGrp = true;
                 foreach (var pic in pics)
                 {
+                    var isCp =
+                        (((new[] { "AK", "AV", "AM", "AP" }).Contains(pic.a.Mag.Trim()) && pic.a.IYear >= 2004) ||
+                            (pic.a.Mag.Trim() == "IA" && pic.a.IYear < 1000)) &&
+                        (new[] { "fc", "dc", "r", "cc" }).Contains(pic.p.Type.Trim()) &&
+                        string.IsNullOrWhiteSpace(pic.p.Author);
+
                     if (bigpic == "")
                     {
                         bigpic = pic.p.Path.Replace("\\", "/");
                         bigpictype = pic.p.Type?.Trim() ?? "";
+                        bigpiccp = isCp;
                     }
                     else if ((bigpictype == "s") && ((pic.p.Type?.Trim() ?? "") != "s"))
                     {
                         bigpic = pic.p.Path.Replace("\\", "/");
                         bigpictype = pic.p.Type?.Trim() ?? "";
+                        bigpiccp = isCp;
                     }
 
                     if (magpic != "-")
@@ -1298,7 +1308,7 @@ namespace Aik2
                         .ToString();
 
                     var sOther = "";
-                    var otherPics = picDbls.Where(x => x.p.Path == pic.p.Path && x.p.PicId != pic.p.PicId).ToList();
+                    var otherPics = byPath[pic.p.Path].Where(x => x.p.PicId != pic.p.PicId).ToList();
                     if (otherPics.Any())
                     {
                         sOther = $"<p class=\"another-planes\">{GetSpanRuEn("Другие самолёты на фотографии: ", "Another planes on the photo: ")}";
@@ -1355,13 +1365,25 @@ namespace Aik2
                         if (serialData != "") serialData = $" data='{serialData.Trim()}'";
                     }
 
-                    var ssesc = $"{sArtLinkPic}<p>{ss}<p>"
+                    var sPicAuth = "";
+                    if (!string.IsNullOrWhiteSpace(pic.p.Author) && pic.p.Author.Trim() != ".")
+                    {
+                        var sPicType = (new[] { "dc", "s" }).Contains(pic.p.Type.Trim()) ? GetSpanRuEn("Рисунок", "Drawing") : GetSpanRuEn("Фото", "Photo");
+                        sPicAuth = $"{sPicType}: {pic.p.Author}";
+                        serial += $"<h7>{sPicAuth}</h7>";
+                    }
+
+                    var picPath = pic.p.Path.Replace("\\", "/");
+                    var ssesc = $"{sArtLinkPic}{(sPicAuth == "" ? "" : $"<p>{sPicAuth}</p>")}<p>{ss}<p>"
                         .Replace("&", "&amp;")
                         .Replace("\"", "&quot;")
                         .Replace("<", "&lt;")
                         .Replace(">", "&gt;");
                     sx = new StringBuilder(sMid)
-                        .Replace("%PicPath%", pic.p.Path.Replace("\\", "/"))
+                        .Replace("%PicPath%", isCp ? "hiddenfoto.jpg\" cpi=\"../../Images6/" + picPath : picPath)
+                        .Replace("%PicPathx%", isCp ? "hiddenfoto.jpg\" cpi=\"../../Images6m/" + picPath : picPath)
+                        .Replace("%cpi%", isCp ? " cp_ii" : "")
+                        .Replace("%cpix%", isCp ? " cp_i" : "")
                         .Replace("%ArtLink%", sArtLink)
                         .Replace("%PicText%", ss)
                         .Replace("%PicTextEscaped%", ssesc)
@@ -1391,12 +1413,12 @@ namespace Aik2
             {
                 bigpic = "no_photo.jpg";
             }
-            lBicPics.InsertPairSortedById(new Pair<int> { Name = bigpic, Id = craft1.CraftId });
+            lBicPics.InsertPairSortedById(new Pair<int> { Name = bigpic, Id = craft1.CraftId, isOK = bigpiccp });
             lMagPics.InsertPairSortedById(new Pair<int> { Name = magpic, Id = craft1.CraftId });
 
             var sg = wasGrp ? $"<button class=\"accordion{firstPicType}\">{(firstGrpName == "-" ? "<img src=\"../assets/empty-group.svg\">" : firstGrpName)}</button>\n" : "";
             templ = (sb.ToString() + sEnd)
-                .Replace("%BigPicPath%", bigpic)
+                .Replace("%BigPicPath%", bigpiccp ? "hiddenfoto.jpg\" class=\"cp_ii\" cpi=\"../../Images6/" + bigpic : bigpic)
                 .Replace("%FirstGrp%", sg);
 
             i = templ.IndexOf("%xbegin%");
@@ -2225,6 +2247,13 @@ namespace Aik2
             {
                 var craft = crafts[craftInd];
 
+                var isCp =
+                    (((new[] { "AK", "AV", "AM", "AP" }).Contains(craft.a.Mag.Trim()) && craft.a.IYear >= 2004) ||
+                        (craft.a.Mag.Trim() == "IA" && craft.a.IYear < 1000)) &&
+                    (new[] { "fc", "dc", "r", "cc" }).Contains(craft.a.pictype.Trim()) &&
+                    string.IsNullOrWhiteSpace(craft.a.picAuthor);
+
+                var picpath = craft.a.pic?.Replace("\\", "/");
                 sb.Append(new StringBuilder(sMid)
                     .Replace("%Date%", GetYear(craft.a))
                     .Replace("%Mag%", GetArtName(craft.a))
@@ -2236,7 +2265,9 @@ namespace Aik2
                         : craft.a.NN.ToString())
                     .Replace("%Photos%", craft.aCnt.ToString())
                     .Replace("%ArtLink%", $"../Arts/Art{craft.a.ArtId}.htm")
-                    .Replace("%PicPath%", craft.a.pic?.Replace("\\", "/"))
+                    .Replace("%PicPath%", isCp ? "hiddenfoto.jpg\" cpi=\"../../Images6m/"+picpath : picpath)
+                    .Replace("%cpi%", isCp ? " cp_ii" : "")
+                    .Replace("%cpix%", isCp ? " cp_i" : "")
                     .ToString());
 
                 craftInd++;
@@ -2394,7 +2425,7 @@ namespace Aik2
             {
                 var craft = crafts[craftInd];
 
-                var bigpic = "";
+                var bigpic = ""; var bigpicAlt = "";
                 var iEl = lBicPics.BinaryIndexOfPairById(craft.c.CraftId);
                 if (iEl >= 0)
                 {
@@ -2403,6 +2434,11 @@ namespace Aik2
                     if (bigpic == "")
                     {
                         bigpic = "no_photo.jpg";
+                    }
+                    if (el.isOK)
+                    {
+                        bigpicAlt = bigpic;
+                        bigpic = "hiddenfoto.jpg";
                     }
                 }
                 else MessageBox.Show($"BigPic {craft.c.CraftId}");
@@ -2422,7 +2458,6 @@ namespace Aik2
                 var sCraftLink = (craft.c.Same.HasValue ? (craft.cc?.CraftId ?? -1) : craft.c.CraftId).ToString();
                 var magCode = (magpic == "") || (magpic == "-") ? "" : magpic;
                 var magName = GetMagName(magCode);
-                var sTextLen = (craft.c.Same.HasValue ? craft.cc?.CText?.Length ?? 0 : craft.c.CText?.Length ?? 0).ToString();
 
                 var stype = 
                     $"{(craft.c.Vert ?? false ? ":Вертолет^Helicopter" : "")}" +
@@ -2439,14 +2474,15 @@ namespace Aik2
                 // %Country% %CountryEn% %Construct% %Name% %Year% 
                 // %Vert%UAV%Glider%LL%Single%Proj% 
                 // %Wings% %Engines% %Type% %Photos% 
-                // %MagCode% %MagName% %Textlen%
+                // %MagCode% %MagName% %BigPicAlt%
                 // %Wiki% %Airwar% %FlyingM%
                 // %MainPicPath% %Same% %CraftLink%
+                // 
                 sl.Add(
                     $"{craft.c.Country}~{GetEnCountry(craft.c.Country)}~{craft.c.Construct}~{craft.c.Name}~{craft.c.IYear}~" +
                     $"{stype}~" +
                     $"{craft.c.Wings}~{craft.c.Engines}~{craft.c.Type}~{craft.cCnt}~" +
-                    $"{magCode}~{magName}~{sTextLen}~" +
+                    $"{magCode}~{magName}~{bigpicAlt}~" +
                     $"{craft.c.Wiki + craft.cc?.Wiki}~{craft.c.Airwar + craft.cc?.Airwar}~{craft.c.FlyingM}{craft.cc?.FlyingM}~" +
                     $"{bigpic}~{sSame}~{sCraftLink}~{sShortType}");
 
@@ -2751,6 +2787,10 @@ namespace Aik2
 
                         newImage.Save(ssPath + "\\" + file, jpgEncoder, myEncoderParameters);
                         newImage.Save(ssPath1 + "\\" + file, jpgEncoder, myEncoderParameters);
+                        if (File.Exists(sPath1 + "\\" + file))
+                        {
+                            File.Delete(sPath1 + "\\" + file);
+                        }
                         File.Copy(sPath + "\\" + file, sPath1 + "\\" + file);
                     }
                 }
@@ -2859,6 +2899,7 @@ namespace Aik2
                     p = Mapper.Map<PicDto>(x.p),
                     c = Mapper.Map<CraftDto>(x.c)
                 }).ToList();
+            byPath = picDbls.ToLookup(x => x.p.Path);
 
             var IBQuery2 = (
                 from p in _ctx.Pics
@@ -2924,6 +2965,8 @@ namespace Aik2
                                 i = 3;
                                 break;
                             case "c":
+                            case "cc":
+                            case "cx":
                                 i = 4;
                                 break;
                             case "r":
@@ -3567,6 +3610,7 @@ namespace Aik2
                     p = Mapper.Map<PicDto>(x.p),
                     c = Mapper.Map<CraftDto>(x.c)
                 }).ToList();
+            byPath = picDbls.ToLookup(x => x.p.Path);
 
             var IBQuery2 = (
                 from p in _ctx.Pics
@@ -3642,6 +3686,8 @@ namespace Aik2
                                 i = 3;
                                 break;
                             case "c":
+                            case "cc":
+                            case "cx":
                                 i = 4;
                                 break;
                             case "r":
@@ -3751,7 +3797,8 @@ namespace Aik2
                     lBicPics.InsertPairSortedById(new Pair<int>()
                     {
                         Name = same.Name,
-                        Id = sameCraft.CraftId
+                        Id = sameCraft.CraftId,
+                        isOK = same.isOK
                     });
                     var iMl = lMagPics.BinaryIndexOfPairById(sameCraft.Same.Value);
                     same = lMagPics[iMl];
@@ -3804,9 +3851,6 @@ namespace Aik2
 
             crftList = IBQuery1Crft.OrderByDescending(x => x.cCnt).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Construct).ThenBy(x => x.c.Name).ToList();
             CreatePageNew(crftList, "Crafts.htm", "Crafts5.htm", 5, "Photos");
-
-            crftList = IBQuery1Crft.OrderByDescending(x => x.c.CText?.Length).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Construct).ThenBy(x => x.c.Name).ToList();
-            CreatePageNew(crftList, "Crafts.htm", "Crafts6.htm", 6, "TextLen");
 
             crftList = IBQuery1Crft.OrderBy(x => x.c.Wings).ThenBy(x => x.c.Engines).ThenBy(x => x.c.Construct).ThenBy(x => x.c.IYear).ThenBy(x => x.c.Name).ToList();
             CreatePageNew(crftList, "Crafts.htm", "Crafts7.htm", 7, "Wings");
@@ -3966,7 +4010,7 @@ namespace Aik2
                         }
 
                         var serials = _ctx.Serials.Where(x => x.PicId == pic.p.PicId).OrderBy(x => x.IsSecondary ? 1 : 0).ThenBy(x => x.Serial).Select(x => new { x.Serial, x.IsSecondary }).ToList();
-                        var otherPics = picDbls.Where(x => x.p.Path == pic.p.Path).ToList();
+                        var otherPics = byPath[pic.p.Path].ToList();
                         if (otherPics.Count > 1)
                         {
                             var picIds = otherPics.Select(x => x.p.PicId).Distinct().ToArray();
@@ -4005,19 +4049,52 @@ namespace Aik2
                             if (serialData != "") serialData = $" data='{serialData.Trim()}'";
                         }
 
-                        var ssesc = $"{sCraftsPic}<p>{ss}<p>"
+                        var isCp =
+                            (((new[] { "AK", "AV", "AM", "AP" }).Contains(ibq1Aa.Mag.Trim()) && ibq1Aa.IYear >= 2004) ||
+                                (ibq1Aa.Mag.Trim() == "IA" && ibq1Aa.IYear < 1000)) &&
+                            (new[] { "fc", "dc", "r", "cc" }).Contains(pic.p.Type.Trim()) &&
+                            string.IsNullOrWhiteSpace(pic.p.Author);
+
+                        var sPicAuth = "";
+                        if (!string.IsNullOrWhiteSpace(pic.p.Author) && pic.p.Author.Trim() != ".")
+                        {
+                            var sPicType = (new[] { "dc", "s" }).Contains(pic.p.Type.Trim()) ? GetSpanRuEn("Рисунок", "Drawing") : GetSpanRuEn("Фото", "Photo");
+                            sPicAuth = $"{sPicType}: {pic.p.Author}";
+                            serial += $"<h7>{sPicAuth}</h7>";
+                        }
+
+                        var picPath = pic.p.Path.Replace("\\", "/");
+                        var ssesc = $"{sCraftsPic}{(sPicAuth == "" ? "" : $"<p>{sPicAuth}</p>")}<p>{ss}<p>"
                             .Replace("&", "&amp;")
                             .Replace("\"", "&quot;")
                             .Replace("<", "&lt;")
                             .Replace(">", "&gt;");
                         var sx = new StringBuilder(sMid)
-                            .Replace("%PicPath%", pic.p.Path.Replace("\\", "/"))
+                            .Replace("%PicPath%", isCp ? "hiddenfoto.jpg\" cpi=\"../../Images6/" + picPath : picPath)
+                            .Replace("%PicPathx%", isCp ? "hiddenfoto.jpg\" cpi=\"../../Images6m/" + picPath : picPath)
+                            .Replace("%cpi%", isCp ? " cp_ii" : "")
+                            .Replace("%cpix%", isCp ? " cp_i" : "")
                             .Replace("%AnotherCrafts%", sCrafts)
                             .Replace("%PicText%", ss)
                             .Replace("%PicTextEscaped%", ssesc)
                             .Replace("%Serial%", serial)
                             .Replace("%SerialData%", serialData)
                             .ToString();
+
+                        if (isCp)
+                        {
+                            var pPath = sPath + $"Upload\\Images6\\{picPath}";
+                            if (File.Exists(pPath))
+                            {
+                                var newPath = pPath.Replace("AK", "AKK").Replace("AV", "AVV").Replace("AM", "AMM").Replace("AP", "APP").Replace("IA", "IAA");
+                                Directory.CreateDirectory(Path.GetDirectoryName(newPath));
+                                File.Move(pPath, newPath);
+                                pPath = pPath.Replace("\\Images6\\", "\\Images6m\\");
+                                newPath = newPath.Replace("\\Images6\\", "\\Images6m\\");
+                                Directory.CreateDirectory(Path.GetDirectoryName(newPath));
+                                File.Move(pPath, newPath);
+                            }
+                        }
 
                         sBeg += sx;
                         picNum++;
@@ -4349,8 +4426,8 @@ namespace Aik2
                 .Replace("%MagCntAdd%", uplL[7])
                 .ToString();
 
-            File.WriteAllText(sPath + "Upload\\index.htm", templ, Encoding.UTF8);
-            AddSitemap("index.htm", "", true);
+            File.WriteAllText(sPath + "Upload\\index.html", templ, Encoding.UTF8);
+            AddSitemap("index.html", "", true);
 
 
             sitemap.Add("</urlset>");
@@ -4802,7 +4879,7 @@ namespace Aik2
                         .ToString();
 
                     var sOther = "";
-                    var otherPics = picDbls.Where(x => x.p.Path == pic.p.Path && x.p.PicId != pic.p.PicId).ToList();
+                    var otherPics = byPath[pic.p.Path].Where(x => x.p.PicId != pic.p.PicId).ToList();
                     if (otherPics.Any())
                     {
                         sOther = $"<p class=\"another-planes\">Другие самолёты на фотографии: ";
@@ -5165,6 +5242,7 @@ namespace Aik2
                     p = Mapper.Map<PicDto>(x.p),
                     c = Mapper.Map<CraftDto>(x.c)
                 }).ToList();
+            byPath = picDbls.ToLookup(x => x.p.Path);
 
             var IBQuery2 = (
                 from p in _ctx.Pics

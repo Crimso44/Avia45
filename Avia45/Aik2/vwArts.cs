@@ -28,5 +28,7 @@ namespace Aik2
         public Nullable<int> NNN { get; set; }
         public string SerieSort { get; set; }
         public bool SortByName { get; set; }
+        public string pictype { get; set; }
+        public string picAuthor { get; set; }
     }
 }

@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Aik2
@@ -15,6 +13,7 @@ namespace Aik2
         {
             public T Id;
             public string Name;
+            public bool isOK;
             public override string ToString()
             {
                 return Name;
@@ -55,6 +54,8 @@ namespace Aik2
             if (type == "fc") return 20;
             if (type == "f") return 30;
             if (type == "c") return 40;
+            if (type == "cc") return 40;
+            if (type == "cx") return 40;
             if (type == "r") return 45;
             if (type == "fd") return 50;
             if (type == "fr") return 60;

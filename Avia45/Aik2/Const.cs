@@ -85,11 +85,12 @@ namespace Aik2
                 public const int Grp = 10;
                 public const int Serial = 11;
                 public const int Serial2 = 12;
-                public const int SText = 13;
-                public const int Copyright = 14;
-                public const int Multiplane = 15;
-                public const int ArtId = 16;
-                public const int CraftId = 17;
+                public const int Author = 13;
+                public const int SText = 14;
+                public const int Copyright = 15;
+                public const int Multiplane = 16;
+                public const int ArtId = 17;
+                public const int CraftId = 18;
             }
 
             public static class Link
